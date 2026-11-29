@@ -140,7 +140,6 @@ dialog .sep h4{margin:12px 0 2px;font-size:15px}
 .listhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
 .listhead span{color:var(--mut);font-size:13px}
 .listhead .btn{padding:6px 12px;font-size:13px}
-#btnNoteNotify.on{background:var(--ok);border-color:var(--ok);color:#06220f}
 #gesture{-webkit-touch-callout:none}
 #noteFab{display:none;position:absolute;right:12px;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:0;background:var(--star);color:#1a1300;font-size:22px;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.55);z-index:6;cursor:pointer;padding:0}
 #noteFab.show{display:flex}
@@ -200,7 +199,7 @@ header h1{display:flex;align-items:center}
 .ctrl{justify-content:space-between;gap:6px}
 .ctrl .btn{flex:none;width:42px;height:42px;padding:0;border-radius:50%;font-size:15px}
 .ctrl .cc{font-size:11px;border-width:1.5px;padding:0 3px;line-height:14px}
-#btnCC.on,#btnNoteNotify.on{background:var(--glassG);border-color:rgba(255,170,170,.7);color:#fff}
+#btnCC.on{background:var(--glassG);border-color:rgba(255,170,170,.7);color:#fff}
 #btnSpeed.on{background:var(--glassY);border-color:rgba(255,230,150,.7);color:#fff}
 #btnMute.off{opacity:.55}
 .seekrow .btn.sk{width:44px;height:44px;padding:0;border-radius:50%;flex-direction:column;gap:0;font-size:10px;line-height:1}
@@ -290,6 +289,13 @@ dialog .sep h4{font-size:14px}
 #noteTxt{font-size:14px}
 .nh b{font-size:14px}
 #noteFab{width:42px;height:42px}
+#btnQual.on{background:var(--glassY);border-color:rgba(255,230,150,.7);color:#fff}
+#sheetQual{display:none;padding:0 8px}
+#sheetQual .dh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#sheetQual .dh button{background:none;border:0;width:36px;height:36px;border-radius:50%;padding:0;color:#f1f1f1;display:flex;align-items:center;justify-content:center}
+#sheetQual .dh span{font-weight:600;font-size:15px}
+#sheetQual .qn{font-size:12px;color:#aaa;line-height:1.5;margin:0 4px 8px}
+#sheetQual .srow .ck{color:var(--ok);font-weight:700;font-size:16px;min-width:18px;text-align:right}
 </style>
 </head>
 <body>
@@ -330,7 +336,7 @@ dialog .sep h4{font-size:14px}
   </div>
   <div id="banner"></div>
   <div class="ctrl">
-    <button class="btn" id="btnNoteNotify" title="Not bildirimleri: kayıtlı not saniyesinde simge göster" data-ic="bell"></button>
+    <button class="btn" id="btnQual" title="Video kalitesi"><span id="qBtnTx" style="font-size:11px;font-weight:700">Oto</span></button>
     <button class="btn" id="btnCC" title="Altyazı aç/kapat"><span class="cc">CC</span></button>
     <button class="btn" id="btnSpeed" title="Oynatma hızı"><span id="spBtnTx" style="font-size:15px;font-weight:700">1×</span></button>
     <button class="btn" id="btnMute" title="Sesi aç/kapat" data-ic="vol"></button>
@@ -367,6 +373,11 @@ dialog .sep h4{font-size:14px}
       <h3 id="descTitle"></h3>
       <p id="descCh"></p>
       <div id="descTxt"></div>
+    </div>
+    <div id="sheetQual">
+      <div class="dh"><button id="qualBack" aria-label="Geri" data-ic="back"></button><span>Video kalitesi</span></div>
+      <div class="qn" id="qualNote"></div>
+      <div id="qualList"></div>
     </div>
   </div>
 </div>
@@ -447,10 +458,10 @@ function loadSync(){
 function saveSync(){try{localStorage.setItem(LSS,JSON.stringify(SY))}catch(e){}}
 function migrate(s){
   if(!s||!Array.isArray(s.lists))s={lists:[],defaultId:null,apiKey:''};
-  s.ccOn=!!s.ccOn;s.noteNotify=!!s.noteNotify;s.rate=(typeof s.rate==='number'&&s.rate>0)?s.rate:1;
+  s.ccOn=!!s.ccOn;s.noteNotify=!!s.noteNotify;s.quality=(typeof s.quality==='string'&&s.quality)?s.quality:'auto';s.rate=(typeof s.rate==='number'&&s.rate>0)?s.rate:1;
   s.notes=(Array.isArray(s.notes)?s.notes:[]).filter(n=>n&&n.id&&n.videoId&&typeof n.time==='number'&&n.text);
   s.lists.forEach(l=>{
-    l.ids=l.ids||[];l.titles=l.titles||{};l.watched=l.watched||{};l.liked=l.liked||{};
+    if(typeof l.noteNotify!=='boolean')l.noteNotify=!!s.noteNotify;l.ids=l.ids||[];l.titles=l.titles||{};l.watched=l.watched||{};l.liked=l.liked||{};
     if(l.cc===undefined)l.cc=!!s.ccOn;l.fs=!!l.fs;if(typeof l.vertical!=='boolean')l.vertical=true;
     l.kind=l.kind||'playlist';l.index=l.index||0;l.time=l.time||0;l.watchSec=l.watchSec||0;
     if(l.day&&!Array.isArray(l.day.vids))l.day.vids=[];
@@ -587,6 +598,7 @@ function renderHome(){
         <div class="actions">
           <button class="ico star ${S.defaultId===l.id?'on':''}" data-a="star" title="Açılışta bu liste devam etsin">${ic(S.defaultId===l.id?'starf':'star')}</button>
           <span style="display:flex;gap:6px">
+            <button class="ico ${l.noteNotify?'on':''}" data-a="bell" title="Not bildirimleri: kayıtlı not saniyesinde simge göster (${l.noteNotify?'açık':'kapalı'})">${ic('bell')}</button>
             <button class="ico" data-a="ren" title="Yeniden adlandır">${ic('edit')}</button>
             <button class="ico" data-a="del" title="Sil">${ic('trash')}</button>
           </span>
@@ -611,6 +623,7 @@ $('grid').addEventListener('click',e=>{
   const id=card.dataset.id;const a=e.target.closest('[data-a]');
   if(a){e.stopPropagation();
     if(a.dataset.a==='star'){S.defaultId=S.defaultId===id?null:id;save();renderHome()}
+    else if(a.dataset.a==='bell'){const l=S.lists.find(x=>x.id===id);if(l){l.noteNotify=!l.noteNotify;save();renderHome()}}
     else if(a.dataset.a==='ren'){const l=S.lists.find(x=>x.id===id);const n=prompt('Liste adı:',l.name);if(n&&n.trim()){l.name=n.trim();l.customName=true;save();renderHome()}}
     else if(a.dataset.a==='del'){if(confirm('Bu liste ve izleme geçmişi silinsin mi?')){S.lists=S.lists.filter(x=>x.id!==id);if(S.defaultId===id)S.defaultId=null;save();renderHome()}}
     return}
@@ -637,7 +650,7 @@ async function addList(){
 
 /* ---------- OYNATICI ---------- */
 let needGesturePush=false,YTready=false,player=null,playerReady=false,playerP=null,onApi=[],cur=null,loadedOk=false,tick=0,lastHi=-1,lastLoad=0,ccFor=null,cleanMode=false,sheetOpen=false,fsExitAt=0,leaving=false;
-let ccHint=false;
+let ccHint=false,qFor=null;
 let suppressMark=null,gotoHold=null,noteOpen=false,noteMode='',fabId=null,fabT=null,inWin={},undoSnap=null,undoT=null;
 window.__ytCb=function(){YTready=true;onApi.forEach(f=>f());onApi=[]};
 if(window.__ytReady)window.__ytCb();
@@ -695,8 +708,8 @@ async function openList(id){
     // Açılışta otomatik açılan listede, ilk dokunuşta geçerli bir girdi daha eklenir.
     needGesturePush=!(navigator.userActivation&&navigator.userActivation.isActive);
   }
-  cur=l;lastHi=-1;ccFor=null;
-  showView('player');hideBanner();applyShape();renderItems();updateCCUI();updNoteUI();
+  cur=l;lastHi=-1;ccFor=null;qFor=null;
+  showView('player');hideBanner();applyShape();renderItems();updateCCUI();updQualUI();
   try{await ensurePlayer()}catch(e){return}
   if(cur!==l)return;
   if(!l.ids.length){
@@ -748,6 +761,7 @@ function onState(e){
   if(s===3)applyRate();
   if(s===1){
     loadedOk=true;hideBanner();recordVideo();applyRate();
+    if(qFor!==cur.vid){qFor=cur.vid;[0,800,2500].forEach(ms=>setTimeout(()=>applyQuality(false),ms))}
     if(ccFor!==cur.vid){ccFor=cur.vid;applyCC(false)}
     else if(!cur.cc)enforceCCOff();
   }
@@ -1202,7 +1216,7 @@ function updateSheetVals(){
   $('valCC').textContent=(cur&&cur.cc)?'Açık':'Kapalı';
   $('valShape').textContent=cur&&cur.vertical!==false?'Dikey (9:16)':'Yatay (16:9)';
 }
-function showSheetMain(){$('sheetDesc').style.display='none';$('sheetMain').style.display='block';sbody.scrollTop=0}
+function showSheetMain(){$('sheetDesc').style.display='none';$('sheetQual').style.display='none';$('sheetMain').style.display='block';sbody.scrollTop=0}
 function openSheet(){
   if(!cur)return;
   showSheetMain();updateSheetVals();
@@ -1288,25 +1302,72 @@ $('sheetMain').addEventListener('click',e=>{
   }
 });
 
+/* ---------- VİDEO KALİTESİ ---------- */
+// YouTube kaliteyi kendi seçer; IFrame API'deki ayar bir "istek"tir. Seçilen kalite yoksa en yakın mevcut kalite istenir.
+const QORDER=['highres','hd2880','hd2160','hd1440','hd1080','hd720','large','medium','small','tiny']; // yüksek → düşük
+const QLBL={highres:'4320p+',hd2880:'2880p',hd2160:'2160p (4K)',hd1440:'1440p',hd1080:'1080p',hd720:'720p',large:'480p',medium:'360p',small:'240p',tiny:'144p'};
+const QSHORT={highres:'8K',hd2880:'2880p',hd2160:'4K',hd1440:'1440p',hd1080:'1080p',hd720:'720p',large:'480p',medium:'360p',small:'240p',tiny:'144p'};
+function qAvail(){let a=[];try{a=(player.getAvailableQualityLevels()||[]).filter(q=>QORDER.indexOf(q)>=0)}catch(e){}return a}
+function qClosest(want,av){
+  if(!av.length||av.indexOf(want)>=0)return want;
+  const wi=QORDER.indexOf(want);let best=av[0],bd=1e9;
+  av.forEach(q=>{const d=Math.abs(QORDER.indexOf(q)-wi);if(d<bd||(d===bd&&QORDER.indexOf(q)>QORDER.indexOf(best))){best=q;bd=d}}); // eşitlikte düşük kalite
+  return best;
+}
+function updQualUI(){
+  const q=S.quality||'auto',b=$('btnQual');if(!b)return;
+  $('qBtnTx').textContent=q==='auto'?'Oto':(QSHORT[q]||q);
+  b.classList.toggle('on',q!=='auto');
+}
+function applyQuality(verify){
+  if(!playerReady||!cur)return;
+  const q=S.quality||'auto';
+  try{
+    if(q==='auto'){if(verify)try{player.setPlaybackQuality('default')}catch(e){}return}
+    const t=qClosest(q,qAvail());
+    try{if(player.setPlaybackQualityRange)player.setPlaybackQualityRange(t,t)}catch(e){}
+    try{player.setPlaybackQuality(t)}catch(e){}
+    if(verify)setTimeout(()=>{
+      try{
+        const now=player.getPlaybackQuality();
+        if(now&&now!==t&&now!=='unknown')showBanner('YouTube bu videoda '+(QLBL[t]||t)+' isteğini uygulamadı (şu an: '+(QLBL[now]||now)+'). YouTube kaliteyi kendisi de belirleyebiliyor.',true);
+      }catch(e){}
+    },2500);
+  }catch(e){}
+}
+function openQual(){
+  if(!cur)return;
+  const av=qAvail(),cq=S.quality||'auto';
+  let now='';try{now=player.getPlaybackQuality()}catch(e){}
+  const list=av.length?QORDER.filter(q=>av.indexOf(q)>=0):QORDER.filter(q=>q!=='highres'&&q!=='hd2880');
+  $('qualNote').textContent=(av.length?'Bu video için sunulan seçenekler. ':'Kalite listesi henüz alınamadı; genel liste gösteriliyor. ')+
+    'Seçtiğiniz kalite tüm videolarda istenir; bir videoda yoksa en yakın kalite kullanılır.'+(now&&now!=='unknown'?' Şu an: '+(QLBL[now]||now)+'.':'');
+  $('qualList').innerHTML=['auto'].concat(list).map(q=>'<button class="srow" data-q="'+q+'"><span class="lbl">'+(q==='auto'?'Otomatik':QLBL[q])+'</span><span class="ck">'+(q===cq?'✓':'')+'</span></button>').join('');
+  $('sheetMain').style.display='none';$('sheetDesc').style.display='none';$('sheetQual').style.display='block';sbody.scrollTop=0;
+  $('sheetBk').classList.add('show');sheet.classList.add('open');sheetOpen=true;
+}
+$('btnQual').onclick=openQual;
+$('qualBack').onclick=showSheetMain;
+$('qualList').addEventListener('click',e=>{
+  const r=e.target.closest('[data-q]');if(!r)return;
+  S.quality=r.dataset.q;saveQuiet();updQualUI();closeSheet();
+  toast(S.quality==='auto'?'Kalite: otomatik':'Kalite: '+(QLBL[S.quality]||S.quality));
+  applyQuality(true);
+});
+
 /* ---------- NOTLAR ---------- */
 const noteOv=$('noteOv'),noteBox=$('noteBox'),noteFab=$('noteFab');
 function newId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function fmtNT(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;const p=n=>String(n).padStart(2,'0');return(h?h+':':'')+p(m)+':'+p(x)}
 function saveQuiet(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function notesOfVideo(){return cur?S.notes.filter(n=>n.listId===cur.id&&n.videoId===cur.vid):[]}
-function updNoteUI(){$('btnNoteNotify').classList.toggle('on',!!S.noteNotify)}
-$('btnNoteNotify').onclick=()=>{
-  S.noteNotify=!S.noteNotify;saveQuiet();updNoteUI();
-  if(S.noteNotify)inWin={};else resetFab();
-  toast(S.noteNotify?'Not bildirimi: açık':'Not bildirimi: kapalı');
-};
-
+function updNoteUI(){}
 // Yüzer not simgesi: yalnızca bildirim açıkken, kayıtlı not saniyesine gelince 5 sn görünür
 function hideFab(){clearTimeout(fabT);fabT=null;fabId=null;noteFab.classList.remove('show')}
 function resetFab(){inWin={};hideFab()}
 function showFab(id){fabId=id;noteFab.classList.add('show');clearTimeout(fabT);fabT=setTimeout(hideFab,5000)}
 function checkNoteFab(){
-  if(!cur||!playerReady||!S.noteNotify||noteOpen||document.hidden||$('view-player').style.display==='none')return;
+  if(!cur||!playerReady||!cur.noteNotify||noteOpen||document.hidden||$('view-player').style.display==='none')return;
   let t,v;try{t=player.getCurrentTime();v=curVid()}catch(e){return}
   if(v!==cur.vid)return;
   const now={};let best=null,bd=1e9;
@@ -1631,13 +1692,13 @@ function applyRemote(v){
   if(!inc||!Array.isArray(inc.lists)){setSyncStatus('Bulut verisi geçersiz.');return false}
   applying=true;
   try{
-    const key=S.apiKey,nn=S.noteNotify,rt=S.rate,oldNotes=S.notes;
-    S=migrate(inc);S.apiKey=key;S.noteNotify=nn;S.rate=rt;
+    const key=S.apiKey,ql=S.quality,rt=S.rate,oldNotes=S.notes;
+    S=migrate(inc);S.apiKey=key;S.quality=ql;S.rate=rt;
     if(!Array.isArray(inc.notes))S.notes=oldNotes; // eski sürümden gelen veri yerel notları silmesin
     try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
     SY.lastAt=v.updatedAt;SY.dirty=false;saveSync();
   }finally{applying=false}
-  renderHome();updateCCUI();updNoteUI();if($('dlgNotes').open)renderNotes();
+  renderHome();updateCCUI();updQualUI();if($('dlgNotes').open)renderNotes();
   setSyncStatus('Buluttan alındı: '+fmtDate(v.updatedAt));
   return true;
 }
@@ -1769,7 +1830,7 @@ function bootShell(l){
   ensurePlayer();
 }
 async function boot(){
-  updateCCUI();updNoteUI();updSpeedUI();
+  updateCCUI();updQualUI();updSpeedUI();
   const dl0=S.defaultId&&S.lists.find(l=>l.id===S.defaultId);
   if(dl0)bootShell(dl0);else{document.documentElement.classList.remove('bp');renderHome()}
   // Otomatik senkron açıksa buluttaki en yeni veriyi kısa süre (en fazla 1,5 sn) bekle; oynatıcı bu sırada yükleniyor
