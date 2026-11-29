@@ -349,7 +349,7 @@ dialog .sep h4{font-size:14px}
     <input type="range" id="spRange" min="5" max="20" value="10" step="1" aria-label="Oynatma hızı">
     <button class="btn" id="spReset" title="Hızı 1× yap">1×</button>
   </div>
-  <div class="listhead"><span>Videolar</span><button class="btn" id="btnResetWatched" data-ic="check"> Tüm izlenenleri sıfırla</button></div>
+  <div class="listhead"><span>Videolar</span></div>
   <div class="items" id="items"></div>
 </div>
 
@@ -616,6 +616,7 @@ function renderHome(){
           <div class="td"><span>Bugün süre</span><b>${ic('clock',13)}${fmt(td.sec)}</b></div>
         </div>
         <div class="meta"><span>${ago(l.lastAt)}</span></div>
+        <button class="btn" data-a="reset" style="height:32px;font-size:12px;padding:0 12px">${ic('check',14)} Tüm izlenenleri sıfırla</button>
       </div></div>`}).join('');
 }
 $('grid').addEventListener('click',e=>{
@@ -623,6 +624,7 @@ $('grid').addEventListener('click',e=>{
   const id=card.dataset.id;const a=e.target.closest('[data-a]');
   if(a){e.stopPropagation();
     if(a.dataset.a==='star'){S.defaultId=S.defaultId===id?null:id;save();renderHome()}
+    else if(a.dataset.a==='reset'){resetWatched(id)}
     else if(a.dataset.a==='bell'){const l=S.lists.find(x=>x.id===id);if(l){l.noteNotify=!l.noteNotify;save();renderHome()}}
     else if(a.dataset.a==='ren'){const l=S.lists.find(x=>x.id===id);const n=prompt('Liste adı:',l.name);if(n&&n.trim()){l.name=n.trim();l.customName=true;save();renderHome()}}
     else if(a.dataset.a==='del'){if(confirm('Bu liste ve izleme geçmişi silinsin mi?')){S.lists=S.lists.filter(x=>x.id!==id);if(S.defaultId===id)S.defaultId=null;save();renderHome()}}
@@ -1458,18 +1460,18 @@ noteBox.addEventListener('click',e=>{
 
 /* ---------- TOPLU İZLENDİ SIFIRLAMA + GERİ AL ---------- */
 function hideUndo(){clearTimeout(undoT);undoT=null;undoSnap=null;$('undoBar').classList.remove('show')}
-$('btnResetWatched').onclick=()=>{
-  if(!cur)return;
-  if(!Object.keys(cur.watched).length){toast('İzlenmiş video yok');return}
-  undoSnap={id:cur.id,watched:Object.assign({},cur.watched)};
-  cur.watched={};suppressMark=cur.vid;
-  save();renderItems();
+function resetWatched(id){
+  const l=S.lists.find(x=>x.id===id);if(!l)return;
+  if(!Object.keys(l.watched).length){homeNote('İzlenmiş video yok');return}
+  undoSnap={id:l.id,watched:Object.assign({},l.watched)};
+  l.watched={};
+  save();renderHome();
   $('undoBar').classList.add('show');clearTimeout(undoT);undoT=setTimeout(hideUndo,10000);
-};
+}
 $('btnUndo').onclick=()=>{
   const s=undoSnap;if(!s)return;
   const l=S.lists.find(x=>x.id===s.id);
-  if(l){l.watched=s.watched;save();if(cur===l)renderItems()}
+  if(l){l.watched=s.watched;save();if(cur===l)renderItems();else if(!cur)renderHome()}
   hideUndo();
 };
 
