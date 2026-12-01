@@ -451,7 +451,7 @@ function loadSync(){
   let s=null;try{s=JSON.parse(localStorage.getItem(LSS))}catch(e){}
   s=(s&&typeof s==='object')?s:{};
   if(!s.dev)s.dev='d'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-  s.code=s.code||'';s.auto=!!s.auto;s.lastAt=s.lastAt||0;s.dirty=!!s.dirty;
+  s.code=s.code||'';s.auto=!!s.auto;s.lastAt=s.lastAt||0;s.dirty=!!s.dirty;s.localAt=s.localAt||0;
   try{localStorage.setItem(LSS,JSON.stringify(s))}catch(e){}
   return s;
 }
@@ -1704,11 +1704,35 @@ function applyRemote(v){
   setSyncStatus('Buluttan alındı: '+fmtDate(v.updatedAt));
   return true;
 }
+function syncStats(st){
+  let w=0,n=(st.notes||[]).length;const per={};
+  for(const l of st.lists||[]){const c=Object.keys(l.watched||{}).length;w+=c;per[l.id]={name:l.name,w:c,i:l.index||0}}
+  return{lists:(st.lists||[]).length,w,n,per};
+}
+function syncCompare(v){
+  let inc;try{inc=JSON.parse(v.data)}catch(e){return 'Bulut verisi: '+fmtDate(v.updatedAt)}
+  const c=syncStats(inc),d=syncStats(S);
+  const fm=x=>x.lists+' liste · '+x.w+' izlenen video · '+x.n+' not';
+  let t='☁ Bulut — '+fmtDate(v.updatedAt)+' (başka cihaz)\n    '+fm(c)+'\n';
+  const la=SY.dirty?(SY.localAt||0):SY.lastAt;
+  t+='📱 Bu cihaz — '+(la?'son değişiklik '+fmtDate(la):'zamanı bilinmiyor')+'\n    '+fm(d);
+  const diffs=[];
+  for(const id in c.per){
+    const a=c.per[id],b=d.per[id];
+    if(!b)diffs.push(a.name+': yalnızca bulutta');
+    else if(a.w!==b.w||a.i!==b.i)diffs.push(a.name+': bulut '+a.w+' izlenen / '+(a.i+1)+'. video, cihaz '+b.w+' / '+(b.i+1)+'.');
+  }
+  for(const id in d.per)if(!c.per[id])diffs.push(d.per[id].name+': yalnızca bu cihazda');
+  if(diffs.length)t+='\n\nFarklar:\n• '+diffs.slice(0,4).join('\n• ')+(diffs.length>4?'\n• …ve '+(diffs.length-4)+' liste daha':'');
+  else t+='\n\nListe içerikleri aynı görünüyor.';
+  if(la&&v.updatedAt)t+='\n\n'+(v.updatedAt>=la?'Daha yeni olan: BULUT':'Daha yeni olan: BU CİHAZ');
+  return t;
+}
 // Uzaktan (başka cihazdan) gelen veri
 function onRemote(v){
   if(!v||!v.data||v.device===SY.dev||v.updatedAt===SY.lastAt)return;
   if(cur){pendingRemote=v;showBanner('Diğer cihazda daha yeni veri var. Ana ekrana dönünce uygulanacak.',true);return}
-  if(SY.dirty&&!confirm('Diğer cihazda ('+fmtDate(v.updatedAt)+') daha yeni veri var, ama bu cihazda da henüz gönderilmemiş değişiklikler var.\n\nTamam: buluttaki veri uygulansın\nİptal: bu cihazdaki veri kalsın ve buluta yazılsın')){
+  if(SY.dirty&&!confirm('Bu cihazda gönderilmemiş değişiklikler var, bulutta da başka cihazdan gelen veri var.\n\n'+syncCompare(v)+'\n\nTamam: buluttaki veri uygulansın\nİptal: bu cihazdaki veri kalsın ve buluta yazılsın')){
     SY.lastAt=v.updatedAt;saveSync();flushPush();return;
   }
   if(applyRemote(v))homeNote('Senkron: diğer cihazdaki ilerleme alındı');
@@ -1716,6 +1740,7 @@ function onRemote(v){
 // Yerel değişiklik: kaydırma sırasında sık save() çağrıldığı için en fazla 20 sn'de bir gönderilir
 function onLocalChange(){
   if(!SY.code||applying)return;
+  SY.localAt=Date.now();
   if(!SY.dirty){SY.dirty=true;saveSync()}
   if(SY.auto&&!pushTimer)pushTimer=setTimeout(()=>{pushTimer=null;autoPush()},20000);
 }
@@ -1787,7 +1812,7 @@ $('btnSyncConnect').onclick=()=>busy($('btnSyncConnect'),async()=>{
   await fbReady();
   const v=await cloudGet(code);
   if(!v||!v.data){setSyncStatus('Bu kodla bulut verisi bulunamadı.');return}
-  if(!confirm('Bulutta '+fmtDate(v.updatedAt)+' tarihli veri var. Bu cihazdaki listeler ve ilerleme bununla değiştirilsin mi? (API anahtarınız cihazda kalır)')){setSyncStatus('İptal edildi.');return}
+  if(!confirm(syncCompare(v)+'\n\nBu cihazdaki listeler ve ilerleme buluttakiyle değiştirilsin mi? (API anahtarınız cihazda kalır)')){setSyncStatus('İptal edildi.');return}
   SY.code=code;SY.auto=true;saveSync();
   if(!applyRemote(v)){SY.code='';saveSync();return}
   startListener();refreshSyncUI();
@@ -1796,7 +1821,7 @@ $('btnSyncPush').onclick=()=>busy($('btnSyncPush'),async()=>{
   setSyncStatus('Yükleniyor…');
   await fbReady();
   const v=await cloudGet(SY.code);
-  if(v&&v.device!==SY.dev&&v.updatedAt!==SY.lastAt&&!confirm('Bulutta başka bir cihazdan yüklenmiş daha yeni veri var ('+fmtDate(v.updatedAt)+'). Üzerine yazılsın mı?')){setSyncStatus('İptal edildi.');return}
+  if(v&&v.device!==SY.dev&&v.updatedAt!==SY.lastAt&&!confirm('Bulutta başka bir cihazdan yüklenmiş veri var.\n\n'+syncCompare(v)+'\n\nBulut, bu cihazdaki veriyle üzerine yazılsın mı?')){setSyncStatus('İptal edildi.');return}
   const ts=await doPush();
   setSyncStatus('Buluta yüklendi: '+fmtDate(ts));
 });
@@ -1805,7 +1830,7 @@ $('btnSyncPull').onclick=()=>busy($('btnSyncPull'),async()=>{
   await fbReady();
   const v=await cloudGet(SY.code);
   if(!v||!v.data){setSyncStatus('Bulutta veri yok.');return}
-  if(!confirm('Bulut verisi ('+fmtDate(v.updatedAt)+') ile bu cihazdaki tüm listeler ve ilerleme değiştirilsin mi?')){setSyncStatus('İptal edildi.');return}
+  if(!confirm(syncCompare(v)+'\n\nBu cihazdaki tüm listeler ve ilerleme buluttakiyle değiştirilsin mi?')){setSyncStatus('İptal edildi.');return}
   applyRemote(v);
 });
 $('btnSyncAuto').onclick=()=>busy($('btnSyncAuto'),async()=>{
