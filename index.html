@@ -1460,9 +1460,21 @@ noteBox.addEventListener('click',e=>{
 
 /* ---------- TOPLU İZLENDİ SIFIRLAMA + GERİ AL ---------- */
 let undoShownAt=0;
-// Sayfa kaydırılınca geri al çubuğu kaybolur
-window.addEventListener('scroll',()=>{if(undoSnap&&Date.now()-undoShownAt>500)hideUndo()},{capture:true,passive:true});
-function hideUndo(){clearTimeout(undoT);undoT=null;undoSnap=null;$('undoBar').classList.remove('show')}
+// Geri al çubuğu yana kaydırılınca kapanır
+(function(){
+  const bar=$('undoBar');let x0=null,dx=0;
+  bar.style.touchAction='pan-y';
+  bar.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;x0=e.clientX;dx=0;bar.style.transition='none';try{bar.setPointerCapture(e.pointerId)}catch(_){}});
+  bar.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0;bar.style.transform='translateX(calc(-50% + '+dx+'px))';bar.style.opacity=String(Math.max(.2,1-Math.abs(dx)/200))});
+  const end=()=>{
+    if(x0===null)return;x0=null;
+    bar.style.transition='transform .18s,opacity .18s';
+    if(Math.abs(dx)>60){bar.style.transform='translateX(calc(-50% + '+(dx>0?400:-400)+'px))';bar.style.opacity='0';setTimeout(hideUndo,170)}
+    else{bar.style.transform='';bar.style.opacity=''}
+  };
+  bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
+})();
+function hideUndo(){clearTimeout(undoT);undoT=null;undoSnap=null;const b=$('undoBar');b.classList.remove('show');b.style.transform='';b.style.opacity='';b.style.transition=''}
 function resetWatched(id){
   const l=S.lists.find(x=>x.id===id);if(!l)return;
   if(!Object.keys(l.watched).length){homeNote('İzlenmiş video yok');return}
