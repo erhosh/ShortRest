@@ -1459,19 +1459,22 @@ noteBox.addEventListener('click',e=>{
 });
 
 /* ---------- TOPLU İZLENDİ SIFIRLAMA + GERİ AL ---------- */
+let undoShownAt=0;
+// Sayfa kaydırılınca geri al çubuğu kaybolur
+window.addEventListener('scroll',()=>{if(undoSnap&&Date.now()-undoShownAt>500)hideUndo()},{capture:true,passive:true});
 function hideUndo(){clearTimeout(undoT);undoT=null;undoSnap=null;$('undoBar').classList.remove('show')}
 function resetWatched(id){
   const l=S.lists.find(x=>x.id===id);if(!l)return;
   if(!Object.keys(l.watched).length){homeNote('İzlenmiş video yok');return}
-  undoSnap={id:l.id,watched:Object.assign({},l.watched)};
-  l.watched={};
+  undoSnap={id:l.id,watched:Object.assign({},l.watched),watchSec:l.watchSec||0,day:l.day?JSON.parse(JSON.stringify(l.day)):null};
+  l.watched={};l.watchSec=0;l.day=null;
   save();renderHome();
-  $('undoBar').classList.add('show');clearTimeout(undoT);undoT=setTimeout(hideUndo,10000);
+  undoShownAt=Date.now();$('undoBar').classList.add('show');clearTimeout(undoT);undoT=setTimeout(hideUndo,10000);
 }
 $('btnUndo').onclick=()=>{
   const s=undoSnap;if(!s)return;
   const l=S.lists.find(x=>x.id===s.id);
-  if(l){l.watched=s.watched;save();if(cur===l)renderItems();else if(!cur)renderHome()}
+  if(l){l.watched=s.watched;l.watchSec=s.watchSec;l.day=s.day;save();if(cur===l)renderItems();else if(!cur)renderHome()}
   hideUndo();
 };
 
