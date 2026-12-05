@@ -587,7 +587,7 @@ async function resolveInput(text){
 /* ---------- ANA EKRAN ---------- */
 function renderHome(){
   const g=$('grid');
-  if(!S.lists.length){g.innerHTML='<div class="empty" style="grid-column:1/-1">Henüz liste yok. Yukarıya bir liste, Shorts videosu veya kanal linki yapıştırın.</div>';return}
+  if(!S.lists.length){g.innerHTML='<div class="empty" style="grid-column:1/-1">Henüz liste yok. Daha önce kullandıysanız Senkron ayarlarından Google ile giriş yapın; verileriniz otomatik geri yüklenir. Yeni liste için yukarıya bir liste, Shorts videosu veya kanal linki yapıştırın.</div>';return}
   g.innerHTML=S.lists.map(l=>{
     const w=wcount(l),t=l.ids.length;
     const pct=t?Math.min(100,Math.round(w/t*100)):0;
@@ -1601,6 +1601,8 @@ $('btnInstall').onclick=async()=>{
   dip=null;$('btnInstall').style.display='none';
 };
 window.addEventListener('appinstalled',()=>{$('btnInstall').style.display='none'});
+// Tarayıcının depolamayı kendiliğinden temizlemesini engellemeyi dene (kullanıcının elle sildiği veriyi korumaz)
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
@@ -1673,6 +1675,27 @@ function onGAuth(u){
   const a=$('btnGLogin'),b=$('btnGLogout');if(a)a.style.display=ok?'none':'';if(b)b.style.display=ok?'':'none';
   if(!ok){stopListener()}
   refreshSyncUI();
+  if(ok&&!SY.code&&!S.lists.length)autoRestoreFromCloud(false);
+}
+// Veri silindikten sonra: giriş yapınca koda gerek kalmadan bulutta kayıtlı en yeni veriyi bul ve geri yükle
+let autoRestBusy=false;
+async function autoRestoreFromCloud(ask){
+  if(autoRestBusy||SY.code||cur)return;
+  autoRestBusy=true;
+  try{
+    const u=firebase.auth().currentUser;if(!u||u.isAnonymous)return;
+    const snap=await withTimeout(firebase.database().ref('users/'+u.uid+'/'+SYNC_ROOT).once('value'),12000);
+    const all=snap.val();if(!all)return;
+    let best=null,bc=null;
+    for(const c in all){const v=all[c];if(v&&v.data&&(!best||(v.updatedAt||0)>(best.updatedAt||0))){best=v;bc=c}}
+    if(!best)return;
+    if(S.lists.length&&!confirm(syncCompare(best)+'\n\nBu cihazdaki listeler ve ilerleme buluttakiyle değiştirilsin mi? (API anahtarınız cihazda kalır)'))return;
+    SY.code=bc;SY.auto=true;saveSync();
+    if(!applyRemote(best)){SY.code='';saveSync();return}
+    startListener();refreshSyncUI();
+    homeNote('Buluttaki veriler otomatik geri yüklendi ('+fmtDate(best.updatedAt)+')');
+  }catch(e){setSyncStatus('Otomatik geri yükleme yapılamadı: '+errMsg(e))}
+  finally{autoRestBusy=false}
 }
 function gErrText(e){
   const c=(e&&e.code)||'',m=String((e&&e.message)||e||'');
@@ -1804,7 +1827,7 @@ async function busy(btn,fn){
 }
 $('btnGLogin').onclick=()=>busy($('btnGLogin'),async()=>{
   try{await fbReady()}catch(e){if(e.message!=='LOGIN_REQUIRED')throw e}
-  try{await gSignIn()}catch(e){setSyncStatus(gErrText(e))}
+  try{await gSignIn();await autoRestoreFromCloud(true)}catch(e){setSyncStatus(gErrText(e))}
 });
 $('btnGLogout').onclick=async()=>{
   if(!confirm('Google oturumu kapatılsın mı? Senkron durur, cihazdaki veriler silinmez.'))return;
